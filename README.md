@@ -199,6 +199,15 @@ Starting with version **0.4.8**, Git tags (`vX.Y.Z`) correspond to PyPI releases
 * [SciPy](https://www.scipy.org/)
 * [ndmath](https://github.com/elcf/python-ndmath)
 
+## Development
+
+Install the package from a local clone and run the tests:
+
+```bash
+pip install -e .
+python -m unittest discover -s tests
+```
+
 ## Contributing
 Contributions and feedback are welcome and greatly appreciated. Feel free to open an issue first to discuss what you would like to change.
 
