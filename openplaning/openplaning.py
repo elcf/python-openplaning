@@ -3,6 +3,7 @@ from scipy import interpolate, signal
 from scipy.special import gamma
 import ndmath
 import warnings
+from dataclasses import asdict
 from importlib import resources
 
 class PlaningBoat():
@@ -141,14 +142,27 @@ class PlaningBoat():
         self.C_D = C_D
         self.g = g
         
-        self.gravity_force = np.array([0, -self.weight, 0])
-        
         self.wetted_lengths_type = wetted_lengths_type
         self.z_max_type = z_max_type
 
         self.roughness_penalty_type = roughness_penalty_type
 
         self.seaway_drag_type = seaway_drag_type
+        
+    @classmethod
+    def from_inputs(cls, inputs, **options):
+        """Creates a PlaningBoat from a :class:`BoatInputs`.
+        
+        Args:
+            inputs (BoatInputs): Required input data.
+            **options: Any optional argument of :class:`PlaningBoat`, such as loa or wetted_lengths_type.
+        """
+        return cls(**asdict(inputs), **options)
+        
+    @property
+    def gravity_force(self):
+        """(3,) ndarray: Gravity force (N, N, N*m). [F_x, F_z, M_cg]. Follows the current value of weight."""
+        return np.array([0, -self.weight, 0])
         
     def print_description(self, sigFigs=7, runAllFunctions=True):
         """Returns a formatted description of the vessel.
