@@ -20,8 +20,6 @@ jobs:
             python-version: "3.9"
           - os: windows-latest
             python-version: "3.13"
-          - os: macos-latest
-            python-version: "3.13"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
