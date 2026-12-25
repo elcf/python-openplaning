@@ -3,7 +3,8 @@ from scipy import interpolate, signal
 from scipy.special import gamma
 import ndmath
 import warnings
-import pkg_resources
+from dataclasses import asdict
+from importlib import resources
 
 class PlaningBoat():
     """Prismatic planing craft
@@ -141,14 +142,27 @@ class PlaningBoat():
         self.C_D = C_D
         self.g = g
         
-        self.gravity_force = np.array([0, -self.weight, 0])
-        
         self.wetted_lengths_type = wetted_lengths_type
         self.z_max_type = z_max_type
 
         self.roughness_penalty_type = roughness_penalty_type
 
         self.seaway_drag_type = seaway_drag_type
+        
+    @classmethod
+    def from_inputs(cls, inputs, **options):
+        """Creates a PlaningBoat from a :class:`BoatInputs`.
+        
+        Args:
+            inputs (BoatInputs): Required input data.
+            **options: Any optional argument of :class:`PlaningBoat`, such as loa or wetted_lengths_type.
+        """
+        return cls(**asdict(inputs), **options)
+        
+    @property
+    def gravity_force(self):
+        """(3,) ndarray: Gravity force (N, N, N*m). [F_x, F_z, M_cg]. Follows the current value of weight."""
+        return np.array([0, -self.weight, 0])
         
     def print_description(self, sigFigs=7, runAllFunctions=True):
         """Returns a formatted description of the vessel.
@@ -1049,40 +1063,36 @@ class PlaningBoat():
             if Vk_L > 6:
                 warnings.warn('Vk_L = {0:.3f}, outside of range of applicability (Vk_L <= 6). Results are extrapolations'.format(Vk_L), stacklevel=2)
 
-            #Get data tables (required for when package is distributed)
-            Raw2_tab = pkg_resources.resource_filename(__name__, 'tables\Raw_0.2.csv')
-            Raw4_tab = pkg_resources.resource_filename(__name__, 'tables\Raw_0.4.csv')
-            Raw6_tab = pkg_resources.resource_filename(__name__, 'tables\Raw_0.6.csv')
+            #Read values from extracted chart points (data tables shipped with the package)
+            def _read_table(name):
+                with resources.files(__package__).joinpath('tables', name).open(encoding='utf-8') as file:
+                    return np.genfromtxt(file, delimiter=',', skip_header=1)
 
-            V2_tab = pkg_resources.resource_filename(__name__, 'tables\V_0.2.csv')
-            V4_tab = pkg_resources.resource_filename(__name__, 'tables\V_0.4.csv')
-            
-            RawV2_tab = pkg_resources.resource_filename(__name__, 'tables\Raw_V_0.2.csv')
-            RawV4_tab = pkg_resources.resource_filename(__name__, 'tables\Raw_V_0.4.csv')
-            RawV6_tab = pkg_resources.resource_filename(__name__, 'tables\Raw_V_0.6.csv')
+            arr_Raw2 = _read_table('Raw_0.2.csv')
+            arr_Raw4 = _read_table('Raw_0.4.csv')
+            arr_Raw6 = _read_table('Raw_0.6.csv')
 
-            #Read values from extracted chart points
-            arr_Raw2 = np.genfromtxt(Raw2_tab, delimiter=',', skip_header=1)
-            arr_Raw4 = np.genfromtxt(Raw4_tab, delimiter=',', skip_header=1)
-            arr_Raw6 = np.genfromtxt(Raw6_tab, delimiter=',', skip_header=1)
+            arr_V2 = _read_table('V_0.2.csv')
+            arr_V4 = _read_table('V_0.4.csv')
 
-            arr_V2 = np.genfromtxt(V2_tab, delimiter=',', skip_header=1)
-            arr_V4 = np.genfromtxt(V4_tab, delimiter=',', skip_header=1)
-
-            arr_Raw_V2 = np.genfromtxt(RawV2_tab, delimiter=',', skip_header=1)
-            arr_Raw_V4 = np.genfromtxt(RawV4_tab, delimiter=',', skip_header=1)
-            arr_Raw_V6 = np.genfromtxt(RawV6_tab, delimiter=',', skip_header=1)
+            arr_Raw_V2 = _read_table('Raw_V_0.2.csv')
+            arr_Raw_V4 = _read_table('Raw_V_0.4.csv')
+            arr_Raw_V6 = _read_table('Raw_V_0.6.csv')
             
             #Create interpolation functions
             interp1Type = 'linear'
-            interp2Type = 'linear'
 
-            Raw2m_interp = interpolate.interp2d(arr_Raw2[:, 1], arr_Raw2[:, 0], arr_Raw2[:, 2], kind=interp2Type)
-            Raw4m_interp = interpolate.interp2d(arr_Raw4[:, 1], arr_Raw4[:, 0], arr_Raw4[:, 2], kind=interp2Type)
-            Raw6m_interp = interpolate.interp2d(arr_Raw6[:, 1], arr_Raw6[:, 0], arr_Raw6[:, 2], kind=interp2Type)
+            def _interp_chart(arr):
+                #Linear (beta, tau) surface through the chart points. Same FITPACK calls that the removed scipy.interpolate.interp2d made for this data.
+                tck = interpolate.bisplrep(arr[:, 1], arr[:, 0], arr[:, 2], kx=1, ky=1, s=0.0)
+                return lambda beta, tau: interpolate.bisplev(beta, tau, tck)
 
-            V2m_interp = interpolate.interp2d(arr_V2[:, 1], arr_V2[:, 0], arr_V2[:, 2], kind=interp2Type)
-            V4m_interp = interpolate.interp2d(arr_V4[:, 1], arr_V4[:, 0], arr_V4[:, 2], kind=interp2Type)
+            Raw2m_interp = _interp_chart(arr_Raw2)
+            Raw4m_interp = _interp_chart(arr_Raw4)
+            Raw6m_interp = _interp_chart(arr_Raw6)
+
+            V2m_interp = _interp_chart(arr_V2)
+            V4m_interp = _interp_chart(arr_V4)
             V6m_interp = V4m_interp
 
             RawRaw2m_interp = interpolate.interp1d(arr_Raw_V2[:, 0], arr_Raw_V2[:, 1], kind=interp1Type, fill_value='extrapolate')
@@ -1090,8 +1100,8 @@ class PlaningBoat():
             RawRaw6m_interp = interpolate.interp1d(arr_Raw_V6[:, 0], arr_Raw_V6[:, 1], kind=interp1Type, fill_value='extrapolate')
 
             #Get values following procedure shown in Fridsma 1971 paper
-            VLm = [V2m_interp(beta, tau)[0], V4m_interp(beta, tau)[0], V6m_interp(beta, tau)[0]]
-            Rwbm = [Raw2m_interp(beta, tau)[0], Raw4m_interp(beta, tau)[0], Raw6m_interp(beta, tau)[0]]
+            VLm = [V2m_interp(beta, tau), V4m_interp(beta, tau), V6m_interp(beta, tau)]
+            Rwbm = [Raw2m_interp(beta, tau), Raw4m_interp(beta, tau), Raw6m_interp(beta, tau)]
             VVm = Vk_L/VLm
             RRm = [RawRaw2m_interp(VVm[0]), RawRaw4m_interp(VVm[1]), RawRaw6m_interp(VVm[2])]
             Rwb = np.multiply(RRm, Rwbm)

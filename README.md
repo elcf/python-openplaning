@@ -184,6 +184,23 @@ Average impact acceleration [n_cg, n_bow] (g's) =
 [0.3082269 0.754686]
 ```
 
+### Grouping the required inputs
+
+The required arguments can also be passed as a `BoatInputs` data class. It validates them, and `dataclasses.replace` makes variations, such as a speed sweep:
+
+```python
+from dataclasses import replace
+from openplaning import BoatInputs, PlaningBoat
+
+base = BoatInputs(speed=13.07, weight=827400, beam=7.315, lcg=10.67, vcg=1.045,
+                  r_g=6.095, beta=15, epsilon=0, vT=1.045, lT=10.67)
+
+for speed in (10, 13.07, 16):
+    boat = PlaningBoat.from_inputs(replace(base, speed=speed), loa=24.38)
+    boat.get_steady_trim()
+    print(speed, boat.tau)
+```
+
 ## Releases and Source Archives
 
 Packaged source distributions (sdist) and wheels for each version are published on PyPI:
@@ -198,6 +215,15 @@ Starting with version **0.4.8**, Git tags (`vX.Y.Z`) correspond to PyPI releases
 * [NumPy](https://numpy.org/)
 * [SciPy](https://www.scipy.org/)
 * [ndmath](https://github.com/elcf/python-ndmath)
+
+## Development
+
+Install the package from a local clone and run the tests:
+
+```bash
+pip install -e .
+python -m unittest discover -s tests
+```
 
 ## Contributing
 Contributions and feedback are welcome and greatly appreciated. Feel free to open an issue first to discuss what you would like to change.
